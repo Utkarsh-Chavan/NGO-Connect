@@ -98,7 +98,15 @@ docs/                  Admin and need lifecycle documentation
 frontend/
   src/app/             Angular routes, layouts, pages, shared components and services
   src/environments/    Development and production API base URLs
+render.yaml            Same-origin Render web-service Blueprint
 ```
+
+## Deployment
+
+See [docs/deployment.md](docs/deployment.md) for the reviewed Render + separate
+managed-PostgreSQL setup, database initialization, required private settings,
+and deployment limitations. The repository does not contain hosted credentials
+or apply database migrations at startup.
 
 ## Database overview
 
@@ -249,6 +257,10 @@ placeholders. Backend configuration includes:
 | --- | --- |
 | `PORT` | Backend listen port; defaults to 5000. |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | PostgreSQL connection. Use the runtime role, not the DBA or owner role. |
+| `DATABASE_URL` | Optional PostgreSQL URL for managed hosting; when used with `DB_SSL=true`, the pool verifies TLS certificates. |
+| `DB_SSL`, `DB_SSL_REJECT_UNAUTHORIZED` | Explicit PostgreSQL TLS settings. Keep certificate verification enabled in production. |
+| `CORS_ORIGINS` | Optional comma-separated list of exact allowed frontend origins; same-origin deployment needs no extra origin. |
+| `SERVE_FRONTEND` | Enables Express to serve the Angular production build and nested-route fallback when deploying as one web service. |
 | `JWT_SECRET` | Secret used to sign and verify JWTs; generate a unique local value. |
 | `JWT_EXPIRES_IN` | Optional token lifetime; defaults to one day in the backend. |
 | `NODE_ENV` | Set to `development` to enable local verification-link delivery. |
@@ -311,12 +323,16 @@ npm run build
 - Do not expose the private storage directory through static hosting.
 - The local email adapter is development-only. No production mail provider is
   configured.
-- Configure an explicit allowed-origin policy before exposing the backend to a
-  production network; the current Express app uses the default `cors()` setup.
+- Production CORS uses configured exact origins and the Render service hostname;
+  do not use an unrestricted wildcard.
 
 ## Known limitations
 
 - There is no production email delivery provider in this repository.
+- Production registration and private document uploads remain unavailable until
+  a real email provider and durable private document storage are configured.
+- The Render free web service sleeps when idle; see [docs/deployment.md](docs/deployment.md)
+  before using free-tier hosting for a deadline-sensitive demo.
 - Payment processing is not implemented; monetary needs provide external NGO
   contact/support flows where applicable.
 - The repository does not pin a Node.js version or provide a containerized
