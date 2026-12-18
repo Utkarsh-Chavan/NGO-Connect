@@ -103,9 +103,23 @@ test("issues a cryptographically random token, stores only its SHA-256 hash, and
 });
 
 test("unknown email gets the same accepted result and no email", async () => {
-  const unknown = await request("unknown@example.test");
-  assert.deepEqual(unknown, await request("person@example.test"));
+  const logs = [];
+  const originalInfo = console.info;
+  console.info = (message) => logs.push(message);
+  let unknown;
+  let known;
+  try {
+    unknown = await request("unknown@example.test");
+    known = await request("person@example.test");
+  } finally { console.info = originalInfo; }
+  assert.deepEqual(unknown, known);
   assert.equal(emails.length, 1);
+  assert.ok(logs.includes("[NGO Connect] Password reset stage=account_lookup outcome=no_match_delivery_skipped"));
+  assert.ok(logs.includes("[NGO Connect] Password reset stage=token_issue outcome=committed"));
+  assert.ok(logs.includes("[NGO Connect] Password reset stage=resend_delivery outcome=accepted"));
+  assert.equal(logs.join(" ").includes("unknown@example.test"), false);
+  assert.equal(logs.join(" ").includes("person@example.test"), false);
+  assert.equal(logs.join(" ").includes(tokenFromEmail()), false);
 });
 
 test("reset stores a bcrypt hash, consumes token, invalidates siblings and does not verify the account", async () => {
@@ -143,9 +157,16 @@ test("forgot-password controller returns the same generic 202 for known and unkn
 });
 
 test("email delivery failure remains indistinguishable to forgot-password caller", async () => {
-  delivery.setEmailDeliveryAdapter({ async sendVerificationEmail() {}, async sendPasswordResetEmail() { throw new Error("provider detail"); } });
+  const sensitiveValue = "person@example.test-resetToken-secretPassword-secretApiCredential";
+  const deliveryError = new Error(sensitiveValue);
+  deliveryError.code = "secretApiCredential";
+  delivery.setEmailDeliveryAdapter({ async sendVerificationEmail() {}, async sendPasswordResetEmail() { throw deliveryError; } });
   const originalError = console.error;
-  console.error = () => {};
+  const logs = [];
+  console.error = (message) => logs.push(message);
   try { assert.deepEqual(await request(), { accepted: true }); }
   finally { console.error = originalError; }
+  assert.equal(logs.length, 1);
+  assert.match(logs[0], /stage=resend_delivery outcome=failed code=UNKNOWN$/);
+  assert.equal(logs.join(" ").includes(sensitiveValue), false);
 });

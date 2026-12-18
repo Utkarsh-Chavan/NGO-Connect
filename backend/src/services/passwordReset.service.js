@@ -37,34 +37,62 @@ const buildResetUrl = (rawToken) => {
   return url.toString();
 };
 
-const safeLog = (message, error) => {
-  const code = typeof error?.code === "string" ? error.code : "REQUEST_FAILED";
-  console.error(`[NGO Connect] ${message} (${code})`);
+const safeLog = (stage, error) => {
+  const rawCode = typeof error?.code === "string" ? error.code : "REQUEST_FAILED";
+  const knownCodes = new Set([
+    "RESEND_API_ERROR",
+    "RESEND_NETWORK_ERROR",
+    "EMAIL_DELIVERY_NOT_CONFIGURED",
+    "ECONNRESET",
+    "ECONNREFUSED",
+    "EAI_AGAIN",
+    "ENOTFOUND",
+    "ETIMEDOUT",
+    "REQUEST_FAILED",
+  ]);
+  const code = knownCodes.has(rawCode) || /^[0-9A-Z]{5}$/.test(rawCode) ? rawCode : "UNKNOWN";
+  console.error(`[NGO Connect] Password reset stage=${stage} outcome=failed code=${code}`);
+};
+
+const logStage = (stage, outcome) => {
+  console.info(`[NGO Connect] Password reset stage=${stage} outcome=${outcome}`);
 };
 
 const requestPasswordReset = async (email) => {
+  let stage = "account_lookup";
   try {
     const issued = await transactionRepository.withTransaction(async (client) => {
       const user = await userRepository.lockPasswordResetAccountByEmail(client, email);
       if (!user) return null;
       const { rawToken, tokenHash } = createToken();
+      stage = "invalidate_previous_tokens";
       await passwordResetRepository.invalidateOutstandingTokens(client, user.user_id);
+      stage = "insert_reset_token";
       const record = await passwordResetRepository.insertToken(client, {
         userId: user.user_id,
         tokenHash,
         ttlSeconds: TOKEN_TTL_SECONDS,
       });
-      return { user, resetUrl: buildResetUrl(rawToken), expiresAt: record.expires_at };
+      stage = "build_reset_url";
+      const resetUrl = buildResetUrl(rawToken);
+      stage = "token_transaction_commit";
+      return { user, resetUrl, expiresAt: record.expires_at };
     });
-    if (issued) {
-      await emailDeliveryService.sendPasswordResetEmail({
-        recipient: issued.user.email,
-        resetUrl: issued.resetUrl,
-        expiresAt: issued.expiresAt,
-      });
+    if (!issued) {
+      logStage("account_lookup", "no_match_delivery_skipped");
+      return { accepted: true };
     }
+
+    logStage("token_issue", "committed");
+    stage = "resend_delivery";
+    await emailDeliveryService.sendPasswordResetEmail({
+      recipient: issued.user.email,
+      resetUrl: issued.resetUrl,
+      expiresAt: issued.expiresAt,
+    });
+    logStage("resend_delivery", "accepted");
   } catch (error) {
-    safeLog("Password reset request could not be completed", error);
+    safeLog(stage, error);
   }
   return { accepted: true };
 };
