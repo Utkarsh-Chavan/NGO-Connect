@@ -46,6 +46,11 @@ const developmentTerminalAdapter = Object.freeze({
     console.info("\n[NGO Connect] Local email verification link:\n%s\n", link);
     return { mode: "development" };
   },
+  async sendPasswordResetEmail({ resetUrl }) {
+    const link = new URL(resetUrl).toString();
+    console.info("\n[NGO Connect] Local password reset link:\n%s\n", link);
+    return { mode: "development" };
+  },
 });
 
 const sendVerificationEmail = async ({ recipient, verificationUrl, expiresAt }) => {
@@ -70,8 +75,23 @@ const sendVerificationEmail = async ({ recipient, verificationUrl, expiresAt }) 
   return { mode: "email" };
 };
 
+const sendPasswordResetEmail = async ({ recipient, resetUrl, expiresAt }) => {
+  assertDeliveryConfigured();
+  if (process.env.NODE_ENV === "development") {
+    logDevelopmentDelivery("Password reset delivery adapter invoked (local terminal).");
+    const result = await developmentTerminalAdapter.sendPasswordResetEmail({ recipient, resetUrl, expiresAt });
+    logDevelopmentDelivery("Local password reset delivery succeeded.");
+    return result;
+  }
+  const deliveryAdapter = adapter || configuredResendAdapter();
+  if (typeof deliveryAdapter?.sendPasswordResetEmail !== "function") throw createDeliveryError();
+  await deliveryAdapter.sendPasswordResetEmail({ recipient, resetUrl, expiresAt });
+  return { mode: "email" };
+};
+
 module.exports = {
   sendVerificationEmail,
+  sendPasswordResetEmail,
   assertDeliveryConfigured,
   setEmailDeliveryAdapter,
 };

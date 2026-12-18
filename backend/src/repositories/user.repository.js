@@ -43,6 +43,14 @@ const lockVerificationAccountByEmail = async (client, email) => {
   return result.rows[0] || null;
 };
 
+const lockPasswordResetAccountByEmail = async (client, email) => {
+  const result = await client.query(
+    `SELECT user_id, name, email FROM users WHERE email = $1 FOR UPDATE`,
+    [email]
+  );
+  return result.rows[0] || null;
+};
+
 const lockUserById = async (client, userId) => {
   const result = await client.query(
     `SELECT user_id FROM users WHERE user_id = $1 FOR UPDATE`,
@@ -65,6 +73,14 @@ const markEmailVerified = async (client, userId) => {
     [userId]
   );
 
+  return result.rows[0] || null;
+};
+
+const updatePasswordHash = async (client, userId, passwordHash) => {
+  const result = await client.query(
+    `UPDATE users SET password_hash = $2, updated_at = clock_timestamp() WHERE user_id = $1 RETURNING user_id`,
+    [userId, passwordHash]
+  );
   return result.rows[0] || null;
 };
 
@@ -161,8 +177,10 @@ module.exports = {
   findUserByEmail,
   findAuthStatusById,
   lockVerificationAccountByEmail,
+  lockPasswordResetAccountByEmail,
   lockUserById,
   markEmailVerified,
+  updatePasswordHash,
   findUserById,
   updateUserProfile,
   createUser,

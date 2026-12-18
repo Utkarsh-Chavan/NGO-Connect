@@ -5,9 +5,12 @@ const {
   loginValidator,
   verificationTokenValidator,
   resendVerificationValidator,
+  forgotPasswordValidator,
+  resetPasswordValidator,
 } = require("../validators/auth.validator");
 const validateRequest = require("../middleware/validation.middleware");
 const authController = require("../controllers/auth.controller");
+const { forgotPasswordIpLimit, forgotPasswordEmailLimit, resetPasswordIpLimit } = require("../middleware/passwordResetRateLimit.middleware");
 
 const router = express.Router();
 
@@ -37,6 +40,23 @@ router.post(
   resendVerificationValidator,
   validateRequest,
   authController.resendVerification
+);
+
+router.post(
+  "/forgot-password",
+  forgotPasswordIpLimit,
+  forgotPasswordValidator,
+  validateRequest,
+  forgotPasswordEmailLimit,
+  authController.forgotPassword
+);
+
+router.post(
+  "/reset-password",
+  resetPasswordIpLimit,
+  resetPasswordValidator,
+  validateRequest,
+  authController.resetPassword
 );
 
 module.exports = router;

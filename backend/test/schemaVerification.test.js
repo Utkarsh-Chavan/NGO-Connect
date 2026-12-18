@@ -95,15 +95,30 @@ test("schema.sql matches the expected tables and catalog object counts", () => {
     constraintTriggers: constraintTriggers.length,
   };
   assert.deepEqual(expected, {
-    tables: 17,
-    indexes: 24,
-    foreignKeys: 22,
-    primaryKeys: 17,
-    checkConstraints: 43,
-    uniqueConstraints: 10,
-    namedConstraints: 41,
+    tables: 18,
+    indexes: 25,
+    foreignKeys: 23,
+    primaryKeys: 18,
+    checkConstraints: 45,
+    uniqueConstraints: 11,
+    namedConstraints: 44,
     constraintTriggers: 2,
   });
+});
+
+test("password reset schema and migration agree on secure token storage and runtime grants", () => {
+  const migration = fs.readFileSync(path.resolve(__dirname, "../../database/migrations/007_password_reset_tokens.sql"), "utf8");
+  for (const sql of [schemaSql, migration]) {
+    assert.match(sql, /CREATE TABLE\s+(?:public\.)?password_reset_tokens/i);
+    assert.match(sql, /token_hash BYTEA NOT NULL UNIQUE/i);
+    assert.match(sql, /octet_length\(token_hash\) = 32/i);
+    assert.match(sql, /GRANT SELECT, INSERT, UPDATE ON TABLE public\.password_reset_tokens TO ngo_connect_runtime/i);
+    assert.match(sql, /GRANT UPDATE\s*\(/i);
+    assert.match(sql, /password_hash[\s\S]{0,300}ON TABLE public\.users TO ngo_connect_runtime/i);
+  }
+  assert.match(migration, /^(?:--[^\r\n]*(?:\r?\n|$))*BEGIN;/);
+  assert.match(migration.trimEnd(), /COMMIT;$/);
+  assert.doesNotMatch(migration, /^\s*DROP\s+/im);
 });
 
 test("expands table grants when verifying role_column_grants", () => {
@@ -144,13 +159,13 @@ test("expands table grants when verifying role_column_grants", () => {
 
 test("parses NGO Connect runtime table and column grants from schema.sql", () => {
   const grants = parseRuntimeGrantStatements(schemaSql);
-  assert.equal(grants.tableGrants.length, 40);
-  assert.equal(grants.columnGrants.length, 12);
+  assert.equal(grants.tableGrants.length, 43);
+  assert.equal(grants.columnGrants.length, 13);
   assert.deepEqual(grants.columnGrants.filter((grant) => grant.table_name === "notifications"), [
     { table_name: "notifications", column_name: "read_at", privilege_type: "UPDATE" },
   ]);
   assert.deepEqual(grants.columnGrants.filter((grant) => grant.table_name === "users").map((grant) => grant.column_name), [
-    "name", "email_verified", "email_verified_at", "is_suspended", "suspended_at",
+    "name", "password_hash", "email_verified", "email_verified_at", "is_suspended", "suspended_at",
     "suspended_by_user_id", "suspension_reason", "phone", "city", "availability", "updated_at",
   ]);
 });

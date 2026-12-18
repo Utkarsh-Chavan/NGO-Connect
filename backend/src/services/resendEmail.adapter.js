@@ -54,6 +54,32 @@ const createResendEmailAdapter = ({ apiKey, from = DEFAULT_SENDER, fetchImpl = g
         "If you did not request this email, you can ignore it.",
       ].join("\n\n");
 
+      return send({ recipient, subject: "Verify your NGO Connect email address", html, text });
+    },
+
+    async sendPasswordResetEmail({ recipient, resetUrl, expiresAt }) {
+      const expiry = new Date(expiresAt);
+      const expiryText = Number.isNaN(expiry.getTime())
+        ? "This password reset link expires in one hour."
+        : `This password reset link expires on ${expiry.toUTCString()}.`;
+      const safeUrl = escapeHtml(resetUrl);
+      const html = [
+        "<!doctype html>",
+        '<html lang="en"><body style="font-family:Arial,sans-serif;line-height:1.5;color:#1f2937">',
+        "<h1>Reset your NGO Connect password</h1>",
+        "<p>We received a request to reset the password for your account.</p>",
+        `<p><a href="${safeUrl}" style="display:inline-block;padding:12px 18px;background:#166534;color:#fff;text-decoration:none;border-radius:6px">Choose a new password</a></p>`,
+        `<p>${escapeHtml(expiryText)}</p>`,
+        `<p>If the button does not work, copy this link into your browser:<br><a href="${safeUrl}">${safeUrl}</a></p>`,
+        "<p>If you did not request this email, you can ignore it. Your password will not change.</p>",
+        "</body></html>",
+      ].join("");
+      const text = ["Reset your NGO Connect password", "We received a request to reset the password for your account.", resetUrl, expiryText, "If you did not request this email, you can ignore it."].join("\n\n");
+      return send({ recipient, subject: "Reset your NGO Connect password", html, text });
+    },
+  });
+
+  async function send({ recipient, subject, html, text }) {
       let response;
       try {
         response = await fetchImpl(RESEND_EMAILS_URL, {
@@ -65,7 +91,7 @@ const createResendEmailAdapter = ({ apiKey, from = DEFAULT_SENDER, fetchImpl = g
           body: JSON.stringify({
             from,
             to: [recipient],
-            subject: "Verify your NGO Connect email address",
+            subject,
             html,
             text,
           }),
@@ -77,8 +103,7 @@ const createResendEmailAdapter = ({ apiKey, from = DEFAULT_SENDER, fetchImpl = g
 
       if (!response?.ok) throw createResendError("RESEND_API_ERROR");
       return { mode: "email" };
-    },
-  });
+  }
 };
 
 module.exports = createResendEmailAdapter;

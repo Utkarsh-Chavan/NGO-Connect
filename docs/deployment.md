@@ -29,9 +29,31 @@ the backend login owner, superuser, database-creation, or role-creation rights.
 The service runs `SELECT 1` before listening, and `/api/health` checks the
 database on each request, returning HTTP 503 if it is unavailable.
 
+### Password recovery
+
+Before deploying the password recovery endpoints, apply
+`database/migrations/007_password_reset_tokens.sql` once as
+`ngo_connect_owner` to the existing production schema. Do not apply it if the
+table already exists; inspect the database first. Fresh databases receive the
+same table from `database/schema.sql`. No migration runs automatically at
+startup. The migration grants the runtime role access to reset-token rows and
+UPDATE on `users.password_hash` only.
+
+Password reset messages use the existing Resend configuration
+(`RESEND_API_KEY` and optional `RESEND_FROM_EMAIL`). Set `PASSWORD_RESET_URL`
+only when the Angular frontend is hosted at a different origin; it must be an
+HTTPS absolute URL ending in `/reset-password`. When Express serves Angular on
+Render, the backend builds this URL from `RENDER_EXTERNAL_HOSTNAME`. Tokens are
+sent in the URL fragment, expire after one hour, are single-use, and are stored
+only as SHA-256 hashes. The forgot-password endpoint always responds generically
+to avoid revealing registered email addresses.
+Recovery rate limits are held in bounded per-process memory, suitable for the
+current single-instance Render service. Use a shared store before scaling to
+multiple backend instances.
+
 If the hosted database is not empty, stop and inspect it before applying
 anything. Review the migration state and run only confirmed missing migrations
-001–006, in order, as described in `database/MIGRATIONS.md`. Never drop,
+001–007, in order, as described in `database/MIGRATIONS.md`. Never drop,
 truncate, or overwrite an existing database for deployment.
 
 The schema only seeds the Cause and Skills catalogs. It does not seed needs,

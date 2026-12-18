@@ -1,4 +1,5 @@
 const authService = require("../services/auth.service");
+const passwordResetService = require("../services/passwordReset.service");
 
 const register = async (req, res, next) => {
   try {
@@ -69,6 +70,23 @@ const resendVerification = async (req, res, next) => {
   }
 };
 
+const forgotPassword = async (req, res) => {
+  await passwordResetService.requestPasswordReset(req.body.email);
+  return res.status(202).json({
+    success: true,
+    message: "If an account exists for that email, password reset instructions will be sent.",
+  });
+};
+
+const resetPassword = async (req, res, next) => {
+  try {
+    await passwordResetService.resetPassword({ token: req.body.token, password: req.body.password });
+    return res.status(200).json({ success: true, message: "Password reset successfully. You can now sign in." });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 const login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
@@ -93,4 +111,6 @@ module.exports = {
   login,
   verifyEmail,
   resendVerification,
+  forgotPassword,
+  resetPassword,
 };

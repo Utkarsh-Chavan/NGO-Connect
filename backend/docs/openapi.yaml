@@ -82,6 +82,43 @@ paths:
       responses:
         '200': { description: Email verified }
         '400': { description: Token is invalid, expired, used, or invalidated }
+  /api/auth/forgot-password:
+    post:
+      tags: [Authentication]
+      summary: Request a password reset email
+      description: Always returns the same accepted response for known and unknown accounts. Reset tokens are single-use, expire after one hour, and are stored only as SHA-256 hashes. Requests are rate limited by client and normalized email.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 150 }
+      responses:
+        '202': { description: Request accepted without revealing account status }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '429': { description: Password recovery request rate limit exceeded }
+  /api/auth/reset-password:
+    post:
+      tags: [Authentication]
+      summary: Set a new password with a reset token
+      description: The token is single-use and expires after one hour. Passwords require 8–72 UTF-8 bytes. Successful reset invalidates other outstanding reset tokens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
+                password: { type: string, minLength: 8, description: 8–72 UTF-8 bytes; passwords over 72 bytes are rejected }
+      responses:
+        '200': { description: Password updated }
+        '400': { description: Token is invalid, expired, consumed, or invalidated; or input validation failed }
+        '429': { description: Password recovery request rate limit exceeded }
   /api/auth/resend-verification:
     post:
       tags: [Authentication]

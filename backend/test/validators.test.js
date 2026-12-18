@@ -7,6 +7,8 @@ const {
   loginValidator,
   verificationTokenValidator,
   resendVerificationValidator,
+  forgotPasswordValidator,
+  resetPasswordValidator,
 } = require("../src/validators/auth.validator");
 const { createNgoValidator, updateNgoValidator, normalizeWebsiteUrl } = require("../src/validators/ngo.validator");
 const {
@@ -85,6 +87,14 @@ test("email verification validators accept canonical tokens and valid resend ema
   assert.equal((await check(verificationTokenValidator, { token: "not-a-token" })).passed, false);
   assert.equal((await check(resendVerificationValidator, { email: "USER@example.test" })).passed, true);
   assert.equal((await check(resendVerificationValidator, { email: "invalid" })).passed, false);
+});
+
+test("password recovery validators bound email, token shape, and UTF-8 password size", async () => {
+  assert.equal((await check(forgotPasswordValidator, { email: "person@example.test" })).passed, true);
+  assert.equal((await check(forgotPasswordValidator, { email: "bad-address" })).passed, false);
+  assert.equal((await check(resetPasswordValidator, { token: "A".repeat(43), password: "12345678" })).passed, true);
+  assert.equal((await check(resetPasswordValidator, { token: "invalid", password: "12345678" })).passed, false);
+  assert.equal((await check(resetPasswordValidator, { token: "A".repeat(43), password: "x".repeat(73) })).passed, false);
 });
 
 test("NGO profile validators accept valid profile fields and reject protected or oversized fields", async () => {

@@ -109,6 +109,27 @@ CREATE TABLE email_verification_tokens (
         CHECK (expires_at > created_at)
 );
 
+CREATE TABLE password_reset_tokens (
+    token_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL,
+    token_hash BYTEA NOT NULL UNIQUE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    consumed_at TIMESTAMPTZ,
+    invalidated_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_password_reset_tokens_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(user_id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT chk_password_reset_token_hash_length
+        CHECK (octet_length(token_hash) = 32),
+
+    CONSTRAINT chk_password_reset_token_expiry
+        CHECK (expires_at > created_at)
+);
+
 CREATE TABLE ngo_verification_submissions (
     submission_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     ngo_id UUID,
@@ -681,6 +702,9 @@ WHERE consumed_at IS NULL AND invalidated_at IS NULL;
 CREATE INDEX idx_email_verification_tokens_user_created
 ON email_verification_tokens(user_id, created_at DESC);
 
+CREATE INDEX idx_password_reset_tokens_user_created
+ON password_reset_tokens(user_id, created_at DESC);
+
 CREATE UNIQUE INDEX uq_ngo_one_current_submission
 ON ngo_verification_submissions(ngo_id_snapshot)
 WHERE is_current;
@@ -860,12 +884,13 @@ REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public
 
 GRANT SELECT, INSERT ON TABLE public.users TO ngo_connect_runtime;
 GRANT UPDATE (
-    name, email_verified, email_verified_at, is_suspended, suspended_at,
+    name, password_hash, email_verified, email_verified_at, is_suspended, suspended_at,
     suspended_by_user_id, suspension_reason, phone, city, availability, updated_at
 ) ON TABLE public.users TO ngo_connect_runtime;
 
 GRANT SELECT, INSERT, UPDATE ON TABLE public.ngos TO ngo_connect_runtime;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.email_verification_tokens TO ngo_connect_runtime;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.password_reset_tokens TO ngo_connect_runtime;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.ngo_verification_submissions TO ngo_connect_runtime;
 GRANT SELECT, INSERT ON TABLE public.ngo_verification_documents TO ngo_connect_runtime;
 GRANT SELECT ON TABLE public.causes TO ngo_connect_runtime;

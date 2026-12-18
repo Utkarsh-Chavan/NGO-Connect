@@ -208,7 +208,7 @@ before(async () => {
   const expectedTables = [
     "users", "ngos", "causes", "user_causes", "skills", "user_skills",
     "needs", "need_skills", "contributions", "volunteer_applications",
-    "email_verification_tokens", "ngo_verification_submissions",
+    "email_verification_tokens", "password_reset_tokens", "ngo_verification_submissions",
     "ngo_verification_documents", "ngo_verification_history", "admin_action_history", "notifications", "need_lifecycle_history",
   ];
   const schemaResult = await testPool.query(

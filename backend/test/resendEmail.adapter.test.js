@@ -38,6 +38,30 @@ test("Resend adapter sends a verification message through the official email end
   assert.deepEqual(result, { mode: "email" });
 });
 
+test("Resend adapter sends password reset through the same configured email provider", async () => {
+  let requestOptions;
+  const adapter = createResendEmailAdapter({
+    apiKey: "unit-test-only-key",
+    fetchImpl: async (url, options) => {
+      assert.equal(url, "https://api.resend.com/emails");
+      requestOptions = options;
+      return { ok: true, status: 200 };
+    },
+  });
+  const result = await adapter.sendPasswordResetEmail({
+    recipient: "person@example.test",
+    resetUrl: "https://ngo.example.test/reset-password#token=abc",
+    expiresAt: "2030-01-01T00:00:00.000Z",
+  });
+  const body = JSON.parse(requestOptions.body);
+  assert.equal(body.from, "onboarding@resend.dev");
+  assert.deepEqual(body.to, ["person@example.test"]);
+  assert.equal(body.subject, "Reset your NGO Connect password");
+  assert.match(body.html, /Choose a new password/);
+  assert.match(body.text, /#token=abc/);
+  assert.deepEqual(result, { mode: "email" });
+});
+
 test("Resend API failures are sanitized and do not expose provider response details", async () => {
   const adapter = createResendEmailAdapter({
     apiKey: "unit-test-only-key",

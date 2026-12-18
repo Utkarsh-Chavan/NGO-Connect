@@ -45,6 +45,14 @@ export class AuthService {
     return this.http.post<MessageResponse>(`${authUrl}/resend-verification`, { email });
   }
 
+  requestPasswordReset(email: string) {
+    return this.http.post<MessageResponse>(`${authUrl}/forgot-password`, { email });
+  }
+
+  resetPassword(token: string, password: string) {
+    return this.http.post<MessageResponse>(`${authUrl}/reset-password`, { token, password });
+  }
+
   login(input: LoginRequest) {
     return this.http.post<ApiResponse<LoginResponse>>(`${authUrl}/login`, input).pipe(
       tap((response) => this.storeSession(response.data)),

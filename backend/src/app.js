@@ -20,6 +20,7 @@ const engagementContactRoutes = require("./routes/engagementContact.routes");
 const notificationRoutes = require("./routes/notification.routes");
 
 const app = express();
+app.set("trust proxy", 1);
 
 const allowedOrigins = new Set(
   (process.env.CORS_ORIGINS || "")

@@ -162,6 +162,7 @@ Migrations run in this order, applying **only** those confirmed missing:
 4. `004_admin_workspace.sql`
 5. `005_in_app_notifications.sql`
 6. `006_need_engagement_lifecycle.sql`
+7. `007_password_reset_tokens.sql`
 
 Create `ngo_connect_owner` and `ngo_connect_runtime` before migration 004. For
 migration 001, the historical script grants verification-history privileges to
@@ -170,8 +171,9 @@ migration 001 unchanged: create `ngo_connect_app` as a `NOLOGIN` role before
 running it, then, after migration 001 succeeds, grant the required privileges
 directly to runtime. Do not rely on group membership: runtime is `NOINHERIT`,
 so it does not automatically receive privileges granted to `ngo_connect_app`.
-Do not grant runtime membership in the owner or DBA role. Migrations 004–006
-grant their history/notification permissions directly to `ngo_connect_runtime`.
+Do not grant runtime membership in the owner or DBA role. Migrations 004–007
+grant their history, notification, and password-reset permissions directly to
+`ngo_connect_runtime`.
 
 Apply migrations as the existing application schema owner (or a controlled
 DBA that assumes that owner role) so new objects have consistent ownership.
@@ -195,6 +197,11 @@ rollback scripts for later migrations can remove stored history or lifecycle
 data and must be reviewed separately before any use.
 
 ## Migration behavior and limits
+
+Migration 007 adds `password_reset_tokens`, its lookup index, and the runtime
+grants needed to rotate `users.password_hash`. Apply it once as
+`ngo_connect_owner` only after confirming the table is absent. It is required
+before enabling the password-reset API; application startup never runs it.
 
 - Existing users are backfilled as email-verified; their verification timestamp
   stays `NULL` when the historical time is unknown.
