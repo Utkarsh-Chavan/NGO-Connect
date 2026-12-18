@@ -9,6 +9,7 @@ const { Pool } = require("pg");
 const { Readable } = require("node:stream");
 const emailDeliveryService = require("../../src/services/emailDelivery.service");
 const privateDocumentStorage = require("../../src/services/privateDocumentStorage.service");
+const { assertExpectedTables } = require("../../src/database/schemaVerification");
 
 // This suite intentionally accepts no application DATABASE_URL fallback.
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
@@ -212,14 +213,18 @@ before(async () => {
   ];
   const schemaResult = await testPool.query(
     `SELECT current_database() AS current_database,
-            array_agg(table_name ORDER BY table_name) AS tables
+            COALESCE(array_agg(table_name::text ORDER BY table_name::text), ARRAY[]::text[]) AS tables
        FROM information_schema.tables
       WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`
   );
   const schema = schemaResult.rows[0];
-  if (schema.current_database !== "ngo_connect_test"
-      || expectedTables.some((tableName) => !schema.tables.includes(tableName))) {
+  if (schema.current_database !== "ngo_connect_test") {
     throw new Error("Integration database must be ngo_connect_test with the complete public NGO Connect schema.");
+  }
+  try {
+    assertExpectedTables(schema.tables, expectedTables);
+  } catch (error) {
+    throw new Error("Integration database must be ngo_connect_test with the complete public NGO Connect schema.", { cause: error });
   }
   const migrationObjects = await testPool.query(
     `SELECT EXISTS (

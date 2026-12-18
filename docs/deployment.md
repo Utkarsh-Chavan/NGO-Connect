@@ -10,10 +10,11 @@ hard-coded frontend host or production localhost API URL.
 
 Use a separate managed PostgreSQL project for the deployment. The project does
 not connect to, copy, or migrate the local `ngo_connect` database. The current
-suggested no-cost database is Neon Free; create a new project and use its pooled
-or direct PostgreSQL connection URL in Render's private `DATABASE_URL` setting.
-The URL is a secret: never put it in Git, a deployment file, or a chat message.
-`DB_SSL=true` enables verified TLS for the database connection.
+suggested no-cost database is Neon Free. The Blueprint uses the documented
+`ngo_connect_runtime` login and separate host, port, database, username and
+password settings. Set `DB_HOST` and `DB_PASSWORD` in Render's private
+environment settings; do not use the owner role. `DB_SSL=true` and
+`DB_SSL_REJECT_UNAUTHORIZED=true` enable verified TLS.
 
 ### Database setup
 
@@ -22,11 +23,11 @@ once. Do not apply the final schema after migrations, and do not apply migration
 to the existing local database. Follow the roles and ownership steps in
 [`database/MIGRATIONS.md`](../database/MIGRATIONS.md): create separate
 `ngo_connect_owner` and `ngo_connect_runtime` roles, apply the schema as the
-owner, and set Render's `DATABASE_URL` to the restricted runtime login. Do this
-in the hosted provider's protected SQL console/credential manager. Do not grant
+owner, and configure Render with the restricted runtime login. Do this in the
+hosted provider's protected SQL console/credential manager. Do not grant
 the backend login owner, superuser, database-creation, or role-creation rights.
-The service runs `SELECT 1` before listening, so a bad or unavailable database
-prevents startup instead of producing a misleading successful deploy.
+The service runs `SELECT 1` before listening, and `/api/health` checks the
+database on each request, returning HTTP 503 if it is unavailable.
 
 If the hosted database is not empty, stop and inspect it before applying
 anything. Review the migration state and run only confirmed missing migrations
@@ -44,9 +45,14 @@ does not create Admin accounts.
    the intended reviewed branch). Inspect the planned resources before applying
    the Blueprint; it creates only a web service, not a database.
 2. Provision a separate PostgreSQL project and initialize it as above.
-3. In the Render service's private environment settings, add the hosted
-   runtime-role connection URL as `DATABASE_URL`. Render generates
-   `JWT_SECRET`; do not replace it with a shared or checked-in value.
+3. In the Render service's private environment settings, provide `DB_HOST`,
+   `DB_PASSWORD`, and the exact frontend origin as `CORS_ORIGINS` when the
+   separate Vercel frontend has a stable URL. The Blueprint fixes
+   `DB_NAME=neondb`, `DB_USER=ngo_connect_runtime`, `DB_PORT=5432`, verified
+   TLS, and generates `JWT_SECRET`. Do not replace the generated JWT secret
+   with a shared or checked-in value. `CORS_ORIGINS` is a comma-separated list
+   of exact origins; keep it empty until the separate frontend has a stable
+   URL.
 4. Deploy and wait for `/api/health` to pass. The service's own
    `https://<render-host>/api/health` is both the backend API base origin and
    the health URL. The frontend uses same-origin `/api`.

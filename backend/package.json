@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --require ./test/guarded-unit-db.js --test test/adminVerification.test.js test/adminWorkspace.test.js test/ngoVerification.test.js test/needs.api.test.js test/volunteerApplications.test.js test/contributions.test.js test/engagementContact.test.js test/matching.test.js test/emailVerification.test.js test/ngoProfileCreation.test.js test/individualWorkspace.test.js test/ngoWorkspace.test.js test/notifications.test.js test/error.middleware.test.js test/services.test.js test/validators.test.js test/needLifecycle.test.js",
+    "test": "node --require ./test/guarded-unit-db.js --test test/adminVerification.test.js test/adminWorkspace.test.js test/ngoVerification.test.js test/needs.api.test.js test/volunteerApplications.test.js test/contributions.test.js test/engagementContact.test.js test/matching.test.js test/emailVerification.test.js test/ngoProfileCreation.test.js test/individualWorkspace.test.js test/ngoWorkspace.test.js test/notifications.test.js test/error.middleware.test.js test/services.test.js test/validators.test.js test/needLifecycle.test.js test/schemaVerification.test.js test/health.controller.test.js",
     "test:integration": "node --test test/integration/needs.integration.test.js test/integration/platform.integration.test.js"
   },
   "keywords": [],
