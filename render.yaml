@@ -3,6 +3,7 @@ services:
     name: ngo-connect
     runtime: node
     plan: free
+    autoDeployTrigger: off
     buildCommand: npm ci --prefix backend && npm ci --include=dev --prefix frontend && npm run build --prefix frontend
     startCommand: npm start --prefix backend
     healthCheckPath: /api/health
@@ -31,3 +32,7 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM_EMAIL
+        value: onboarding@resend.dev

@@ -43,7 +43,10 @@ const parseToken = (rawToken) => {
 };
 
 const buildVerificationUrl = (rawToken) => {
-  const configuredUrl = process.env.EMAIL_VERIFICATION_URL;
+  const configuredUrl = process.env.EMAIL_VERIFICATION_URL
+    || (process.env.NODE_ENV === "production" && process.env.RENDER_EXTERNAL_HOSTNAME
+      ? `https://${process.env.RENDER_EXTERNAL_HOSTNAME}/verify-email`
+      : null);
   if (!configuredUrl) {
     const error = new Error("Email verification URL is not configured");
     error.code = "EMAIL_DELIVERY_NOT_CONFIGURED";

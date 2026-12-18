@@ -46,8 +46,15 @@ does not create Admin accounts.
    the Blueprint; it creates only a web service, not a database.
 2. Provision a separate PostgreSQL project and initialize it as above.
 3. In the Render service's private environment settings, provide `DB_HOST`,
-   `DB_PASSWORD`, and the exact frontend origin as `CORS_ORIGINS` when the
-   separate Vercel frontend has a stable URL. The Blueprint fixes
+   `DB_PASSWORD`, and `RESEND_API_KEY`; use a Resend sending key and keep it
+   private. The Blueprint sets `RESEND_FROM_EMAIL=onboarding@resend.dev` for
+   initial testing. Resend's testing sender can only deliver to the account's
+   verified email; verify a domain with Resend before sending to other users.
+   `EMAIL_VERIFICATION_URL` is optional on Render: when unset, the backend
+   builds the verification link from Render's service hostname and
+   `/verify-email`.
+   Add the exact frontend origin as `CORS_ORIGINS` when the separate Vercel
+   frontend has a stable URL. The Blueprint fixes
    `DB_NAME=neondb`, `DB_USER=ngo_connect_runtime`, `DB_PORT=5432`, verified
    TLS, and generates `JWT_SECRET`. Do not replace the generated JWT secret
    with a shared or checked-in value. `CORS_ORIGINS` is a comma-separated list
@@ -66,11 +73,11 @@ the deployed frontend origin(s). Do not use `*` for credentialed origins.
 
 ## Features intentionally unavailable until configured
 
-- **Email verification:** no production provider adapter exists. The server
-  stays in `NODE_ENV=production`; local terminal-link delivery cannot run in
-  production. Registration and resend do not falsely claim that email was sent
-  and will fail safely until a real provider adapter and its private settings
-  are added. Do not set production `NODE_ENV=development` as a workaround.
+- **Email verification:** Resend delivery uses `RESEND_API_KEY` from the
+  environment and the default testing sender above. Until a valid key and a
+  verified recipient are configured, registration reports delivery failure
+  safely and resend keeps its non-enumerating response. Password-reset email
+  routes are not implemented in the current backend.
 - **Private NGO documents:** the current adapter stores documents on a local
   private filesystem. The Render free web service has an ephemeral filesystem,
   so `PRIVATE_DOCUMENT_STORAGE_PATH` is deliberately unset and private uploads

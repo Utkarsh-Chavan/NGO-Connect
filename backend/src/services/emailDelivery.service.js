@@ -1,4 +1,16 @@
+const createResendEmailAdapter = require("./resendEmail.adapter");
+
 let adapter = null;
+
+const configuredResendAdapter = () => {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  if (!apiKey) return null;
+
+  return createResendEmailAdapter({
+    apiKey,
+    from: process.env.RESEND_FROM_EMAIL?.trim() || "onboarding@resend.dev",
+  });
+};
 
 const createDeliveryError = () => {
   const error = new Error("Verification delivery is temporarily unavailable");
@@ -15,7 +27,9 @@ const logDevelopmentDelivery = (message) => {
 };
 
 const assertDeliveryConfigured = () => {
-  if (process.env.NODE_ENV !== "development" && !adapter) throw createDeliveryError();
+  if (process.env.NODE_ENV !== "development" && !adapter && !configuredResendAdapter()) {
+    throw createDeliveryError();
+  }
 };
 
 const setEmailDeliveryAdapter = (nextAdapter) => {
@@ -50,8 +64,9 @@ const sendVerificationEmail = async ({ recipient, verificationUrl, expiresAt }) 
     }
   }
 
-  if (!adapter) throw createDeliveryError();
-  await adapter.sendVerificationEmail({ recipient, verificationUrl, expiresAt });
+  const deliveryAdapter = adapter || configuredResendAdapter();
+  if (!deliveryAdapter) throw createDeliveryError();
+  await deliveryAdapter.sendVerificationEmail({ recipient, verificationUrl, expiresAt });
   return { mode: "email" };
 };
 
