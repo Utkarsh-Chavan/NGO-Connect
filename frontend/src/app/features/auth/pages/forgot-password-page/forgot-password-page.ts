@@ -17,7 +17,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
         @if (submitted()) {
           <p class="mt-6 rounded-xl border border-[#cfe2cf] bg-[#f1f8ef] px-4 py-3 text-sm leading-6 text-[#285b46]" role="status">If an account exists for that email, password reset instructions will be sent. Check your inbox.</p>
         } @else {
-          <form class="mt-6 space-y-5" (ngSubmit)="submit()" novalidate>
+          <form class="mt-6 space-y-5" (submit)="submit($event)" novalidate>
             <div><label for="reset-email" class="mb-2 block text-sm font-semibold text-[#30493a]">Email address</label>
               <input id="reset-email" type="email" autocomplete="email" inputmode="email" [formControl]="email" [attr.aria-invalid]="email.invalid && email.touched" class="min-h-12 w-full rounded-xl border border-[#cfdbd1] px-4 text-base outline-none focus:border-[#528267] focus:ring-4 focus:ring-[#e7f1e8]" placeholder="you@example.org" />
               @if (email.invalid && email.touched) { <p class="mt-2 text-sm text-[#a33b32]" role="alert">Enter a valid email address.</p> }
@@ -37,7 +37,8 @@ export class ForgotPasswordPage {
   protected readonly submitted = signal(false);
   protected readonly error = signal('');
 
-  protected submit(): void {
+  protected submit(event: SubmitEvent): void {
+    event.preventDefault();
     this.error.set('');
     if (this.email.invalid || this.sending()) { this.email.markAsTouched(); return; }
     this.sending.set(true);
