@@ -14,6 +14,11 @@ const { forgotPasswordIpLimit, forgotPasswordEmailLimit, resetPasswordIpLimit } 
 
 const router = express.Router();
 
+const logForgotPasswordRouteEntry = (_req, _res, next) => {
+  console.info("[NGO Connect] Password reset request stage=route_entry");
+  next();
+};
+
 router.post(
   "/register",
   registerValidator,
@@ -44,6 +49,7 @@ router.post(
 
 router.post(
   "/forgot-password",
+  logForgotPasswordRouteEntry,
   forgotPasswordIpLimit,
   forgotPasswordValidator,
   validateRequest,

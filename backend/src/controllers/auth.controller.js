@@ -71,6 +71,7 @@ const resendVerification = async (req, res, next) => {
 };
 
 const forgotPassword = async (req, res) => {
+  console.info("[NGO Connect] Password reset request stage=controller_entry");
   await passwordResetService.requestPasswordReset(req.body.email);
   return res.status(202).json({
     success: true,
