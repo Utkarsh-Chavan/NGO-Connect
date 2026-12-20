@@ -54,6 +54,9 @@
                     <span class="font-medium text-[#30493a]">{{ formatDocumentType(document.document_type) }}</span>
                     <span class="break-all text-[#68796f]">{{ document.original_filename }}</span>
                     <span class="text-xs text-[#839087]">{{ document.size_bytes | number }} bytes</span>
+                    <button type="button" (click)="downloadDocument(document)" [disabled]="!!downloadingDocumentId()" [attr.aria-busy]="downloadingDocumentId() === document.document_id" class="inline-flex min-h-10 items-center justify-center rounded-full border border-[#cfdbd1] px-4 text-sm font-semibold text-[#285b46] disabled:cursor-wait disabled:opacity-50">
+                      {{ downloadingDocumentId() === document.document_id ? 'Retrieving...' : 'Download securely' }}
+                    </button>
                   </li>
                 }
               </ul>

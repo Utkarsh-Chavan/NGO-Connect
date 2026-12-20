@@ -14,6 +14,13 @@ export class VerificationService {
     return this.http.get<NgoVerificationResponse>(`${apiUrl}/ngos/me/verification`);
   }
 
+  downloadMyVerificationDocument(documentId: string) {
+    return this.http.get(
+      `${apiUrl}/ngos/me/verification/documents/${encodeURIComponent(documentId)}`,
+      { responseType: 'blob' },
+    );
+  }
+
   submitDocuments(formData: FormData) {
     // Do not set Content-Type: the browser must add the multipart boundary.
     return this.http.post<NgoVerificationResponse>(

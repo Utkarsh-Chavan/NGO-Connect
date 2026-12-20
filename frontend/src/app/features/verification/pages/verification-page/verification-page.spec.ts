@@ -145,6 +145,67 @@ describe('NGO verification page', () => {
     })).toContain(`Choose no more than ${MAX_SUPPORTING_DOCUMENTS} supporting documents.`);
   });
 
+  it('downloads the authenticated NGO document through the backend and handles errors', async () => {
+    setSession('NGO');
+    configurePage();
+    http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(VerificationPage);
+    const oldCreate = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+    const oldRevoke = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
+    const oldClick = Object.getOwnPropertyDescriptor(HTMLAnchorElement.prototype, 'click');
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: () => 'blob:private-document-test' });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: () => undefined });
+    Object.defineProperty(HTMLAnchorElement.prototype, 'click', { configurable: true, value: () => undefined });
+    try {
+      fixture.detectChanges();
+      http.expectOne(`${environment.apiBaseUrl}/ngos/me/verification`).flush({
+        success: true, message: 'Retrieved', data: verificationData('PENDING'),
+      });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const button = (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[])
+        .find((item) => item.textContent?.includes('Download securely')) as HTMLButtonElement;
+      expect(button).toBeTruthy();
+      button.click();
+      const request = http.expectOne(`${environment.apiBaseUrl}/ngos/me/verification/documents/40000000-0000-4000-8000-000000000001`);
+      expect(request.request.method).toBe('GET');
+      expect(request.request.responseType).toBe('blob');
+      request.flush(new Blob(['private document'], { type: 'application/pdf' }));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('Downloaded registration.pdf.');
+      expect(fixture.nativeElement.textContent).not.toContain('supabase');
+      fixture.destroy();
+    } finally {
+      if (oldCreate) Object.defineProperty(URL, 'createObjectURL', oldCreate); else delete (URL as unknown as { createObjectURL?: unknown }).createObjectURL;
+      if (oldRevoke) Object.defineProperty(URL, 'revokeObjectURL', oldRevoke); else delete (URL as unknown as { revokeObjectURL?: unknown }).revokeObjectURL;
+      if (oldClick) Object.defineProperty(HTMLAnchorElement.prototype, 'click', oldClick);
+    }
+  });
+
+  it('shows a clear error when owner document download fails', async () => {
+    setSession('NGO');
+    configurePage();
+    http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(VerificationPage);
+    fixture.detectChanges();
+    http.expectOne(`${environment.apiBaseUrl}/ngos/me/verification`).flush({
+      success: true, message: 'Retrieved', data: verificationData('PENDING'),
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const button = (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[])
+      .find((item) => item.textContent?.includes('Download securely')) as HTMLButtonElement;
+    button.click();
+    http.expectOne(`${environment.apiBaseUrl}/ngos/me/verification/documents/40000000-0000-4000-8000-000000000001`).flush(
+      new Blob(['not found'], { type: 'application/json' }),
+      { status: 404, statusText: 'Not Found' },
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('This document is no longer available.');
+  });
+
   it('uploads optional files and multiple supporting files, then refreshes backend status', async () => {
     setSession('NGO');
     configurePage();

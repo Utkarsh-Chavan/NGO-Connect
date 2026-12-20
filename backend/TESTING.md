@@ -100,11 +100,13 @@ For local development the filesystem adapter stores private objects outside
 the served source tree. Set `PRIVATE_DOCUMENT_STORAGE_PATH` to an absolute,
 writeable directory outside any static/public directory before starting the
 backend. If unset in development, the adapter uses its private local default.
-In production, `PRIVATE_DOCUMENT_STORAGE_PATH` is required; the application
-fails safely rather than writing documents to a public location. Do not expose
-the directory through Express static middleware, commit it, or place it under
-the frontend/public web root. The integration test uses in-memory storage and
-does not require a storage provider.
+Production uses the Supabase private-storage provider and refuses startup
+when its required settings or bucket restrictions are missing. The local
+filesystem provider remains available for development and for reading historical
+local-provider records when their private directory is still available. Do not
+expose that directory through Express static middleware, commit it, or place it
+under the frontend/public web root. The integration test uses in-memory storage
+and does not require a storage provider.
 
 The supported NGO lifecycle is `NOT_SUBMITTED` → `PENDING` → `APPROVED`,
 `REJECTED`, or `NEEDS_INFO`. An NGO may resubmit from `NEEDS_INFO` or
@@ -120,3 +122,14 @@ certificate. Rejection and information requests require a nonblank message.
 verified until `npm run test:integration` completes against the dedicated test
 database. The integration tests validate PostgreSQL transaction and deferred
 constraint behavior; unit tests do not.
+
+## Supabase private storage
+
+The Supabase Storage adapter is tested with a mocked client; unit tests do not
+contact Supabase or require credentials. Production requires
+PRIVATE_DOCUMENT_STORAGE_PROVIDER=supabase, SUPABASE_URL,
+SUPABASE_SECRET_KEY, and SUPABASE_DOCUMENT_BUCKET. Startup verifies that the
+bucket exists, is private, and has a 5 MiB limit and only PDF/JPEG/PNG MIME
+types. Follow [the private storage configuration guide](../docs/private-document-storage.md)
+before enabling the production service. The secret key belongs only in Render's
+sensitive environment setting, never in this repository or Angular configuration.

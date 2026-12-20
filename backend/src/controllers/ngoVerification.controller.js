@@ -9,33 +9,28 @@ const submitMe = async (req, res, next) => {
       message: "NGO verification submission received",
       data: result,
     });
-  } catch (error) {
-    next(error);
-  }
+  } catch (error) { next(error); }
 };
 
 const getMe = async (req, res, next) => {
   try {
     const result = await ngoVerificationService.getMyVerification(req.user.userId);
     res.status(200).json({ success: true, message: "NGO verification retrieved", data: result });
-  } catch (error) {
-    next(error);
-  }
+  } catch (error) { next(error); }
 };
 
 const getAdminVerification = async (req, res, next) => {
   try {
     const result = await ngoVerificationService.getAdminVerification(req.params.ngoId);
     res.status(200).json({ success: true, message: "NGO verification retrieved", data: result });
-  } catch (error) {
-    next(error);
-  }
+  } catch (error) { next(error); }
 };
 
-const getAdminDocument = async (req, res, next) => {
+const streamPrivateDocument = async (req, res, next, documentPromise) => {
   try {
-    const document = await ngoVerificationService.getDocumentForAdmin(req.params.ngoId, req.params.documentId);
-    const fallbackName = document.original_filename.replace(/[^A-Za-z0-9._-]/g, "_").replace(/["\\]/g, "_");
+    const document = await documentPromise;
+    const originalName = document.original_filename || "verification-document";
+    const fallbackName = originalName.replace(/[^A-Za-z0-9._-]/g, "_").replace(/["\\]/g, "_");
     const contentType = ALLOWED_DOCUMENT_TYPES.has(document.content_type)
       ? document.content_type
       : "application/octet-stream";
@@ -43,7 +38,7 @@ const getAdminDocument = async (req, res, next) => {
     res.set({
       "Content-Type": contentType,
       "Content-Length": String(document.size),
-      "Content-Disposition": `attachment; filename="${fallbackName}"; filename*=UTF-8''${encodeURIComponent(document.original_filename)}`,
+      "Content-Disposition": "attachment; filename=\"" + fallbackName + "\"; filename*=UTF-8''" + encodeURIComponent(originalName),
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
     });
@@ -52,10 +47,22 @@ const getAdminDocument = async (req, res, next) => {
       else next(error);
     });
     document.stream.pipe(res);
-  } catch (error) {
-    next(error);
-  }
+  } catch (error) { next(error); }
 };
+
+const getMyDocument = (req, res, next) => streamPrivateDocument(
+  req,
+  res,
+  next,
+  ngoVerificationService.getDocumentForNgo(req.user.userId, req.params.documentId),
+);
+
+const getAdminDocument = (req, res, next) => streamPrivateDocument(
+  req,
+  res,
+  next,
+  ngoVerificationService.getDocumentForAdmin(req.params.ngoId, req.params.documentId),
+);
 
 const makeDecisionController = (status) => async (req, res, next) => {
   try {
@@ -66,9 +73,7 @@ const makeDecisionController = (status) => async (req, res, next) => {
       message: req.body?.message,
     });
     res.status(200).json({ success: true, message: "NGO verification decision saved", data: result });
-  } catch (error) {
-    next(error);
-  }
+  } catch (error) { next(error); }
 };
 
 module.exports = {
@@ -76,6 +81,7 @@ module.exports = {
   getMe,
   getAdminVerification,
   getAdminDocument,
+  getMyDocument,
   approve: makeDecisionController("APPROVED"),
   reject: makeDecisionController("REJECTED"),
   requestInfo: makeDecisionController("NEEDS_INFO"),

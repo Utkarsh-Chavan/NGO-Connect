@@ -1,6 +1,6 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
@@ -8,6 +8,7 @@ import { getApiErrorMessages } from '../../../../core/http/api-error';
 import {
   NgoVerificationData,
   NgoVerificationStatus,
+  VerificationDocumentMetadata,
   VerificationFileSelection,
 } from '../../../../core/verification/verification.models';
 import { VerificationService } from '../../../../core/verification/verification.service';
@@ -71,9 +72,10 @@ const emptySelection = (): VerificationFileSelection => ({
   imports: [DatePipe, DecimalPipe, RouterLink],
   templateUrl: './verification-page.html',
 })
-export class VerificationPage implements OnInit {
+export class VerificationPage implements OnInit, OnDestroy {
   protected readonly loading = signal(true);
   protected readonly submitting = signal(false);
+  protected readonly downloadingDocumentId = signal<string | null>(null);
   protected readonly profileMissing = signal(false);
   protected readonly errors = signal<string[]>([]);
   protected readonly validationErrors = signal<string[]>([]);
@@ -87,9 +89,60 @@ export class VerificationPage implements OnInit {
   });
 
   private readonly service = inject(VerificationService);
+  private readonly objectUrls = new Set<string>();
+  private readonly objectUrlTimers = new Map<string, number>();
 
   ngOnInit(): void {
     this.loadVerification();
+  }
+
+  ngOnDestroy(): void {
+    for (const timer of this.objectUrlTimers.values()) window.clearTimeout(timer);
+    this.objectUrlTimers.clear();
+    for (const objectUrl of this.objectUrls) URL.revokeObjectURL(objectUrl);
+    this.objectUrls.clear();
+  }
+
+  protected downloadDocument(document: VerificationDocumentMetadata): void {
+    if (this.downloadingDocumentId()) return;
+    this.downloadingDocumentId.set(document.document_id);
+    this.errors.set([]);
+    this.service.downloadMyVerificationDocument(document.document_id)
+      .pipe(finalize(() => this.downloadingDocumentId.set(null)))
+      .subscribe({
+        next: (blob) => {
+          try {
+            const objectUrl = URL.createObjectURL(blob);
+            this.objectUrls.add(objectUrl);
+            const anchor = globalThis.document.createElement('a');
+            anchor.href = objectUrl;
+            anchor.download = document.original_filename;
+            anchor.rel = 'noopener';
+            anchor.hidden = true;
+            globalThis.document.body.append(anchor);
+            anchor.click();
+            anchor.remove();
+            const timer = window.setTimeout(() => {
+              URL.revokeObjectURL(objectUrl);
+              this.objectUrls.delete(objectUrl);
+              this.objectUrlTimers.delete(objectUrl);
+            }, 30_000);
+            this.objectUrlTimers.set(objectUrl, timer);
+            this.notice.set('Downloaded ' + document.original_filename + '.');
+          } catch {
+            this.errors.set(['The private document could not be opened for download.']);
+          }
+        },
+        error: (error: unknown) => {
+          if (error instanceof HttpErrorResponse && error.status === 404) {
+            this.errors.set(['This document is no longer available.']);
+          } else if (error instanceof HttpErrorResponse && error.status === 403) {
+            this.errors.set(['You do not have permission to access this document.']);
+          } else {
+            this.errors.set(getApiErrorMessages(error, 'Unable to retrieve this private document.'));
+          }
+        },
+      });
   }
 
   protected loadVerification(): void {

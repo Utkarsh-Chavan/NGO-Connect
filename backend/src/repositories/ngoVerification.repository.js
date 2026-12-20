@@ -269,6 +269,20 @@ const applyDecision = async ({ ngoId, verificationStatus, adminUserId, message }
     return updatedNgoResult.rows[0];
   });
 
+const findVerificationDocumentForUser = async (userId, documentId) => {
+  const result = await pool.query(
+    `SELECT d.document_id, d.storage_provider, d.storage_key,
+            d.original_filename, d.content_type, d.size_bytes
+       FROM ngo_verification_documents d
+       JOIN ngo_verification_submissions s
+         ON s.submission_id = d.submission_id_snapshot
+       JOIN ngos g ON g.ngo_id = s.ngo_id_snapshot
+      WHERE g.user_id = $1 AND d.document_id = $2`,
+    [userId, documentId]
+  );
+  return result.rows[0] || null;
+};
+
 const findVerificationDocumentForNgo = async (ngoId, documentId) => {
   const result = await pool.query(
     `SELECT d.document_id, d.storage_provider, d.storage_key,
@@ -289,4 +303,5 @@ module.exports = {
   createSubmission,
   applyDecision,
   findVerificationDocumentForNgo,
+  findVerificationDocumentForUser,
 };

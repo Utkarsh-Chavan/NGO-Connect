@@ -3,6 +3,7 @@ require("dotenv").config();
 const app = require("./app");
 const needExpirationWorker = require("./services/needExpiration.worker");
 const pool = require("./config/database");
+const privateDocumentStorage = require("./services/privateDocumentStorage.service");
 
 const PORT = Number(process.env.PORT || 5000);
 let shuttingDown = false;
@@ -36,13 +37,14 @@ const shutdown = async (signal) => {
 
 const start = async () => {
   try {
+    await privateDocumentStorage.assertConfigured();
     await pool.query("SELECT 1");
     server = app.listen(PORT, () => {
       console.log(`NGO Connect API listening on port ${PORT}`);
       needExpirationWorker.start();
     });
   } catch (error) {
-    console.error(`NGO Connect startup failed (code=${error?.code || "UNKNOWN"})`);
+    console.error(`NGO Connect startup failed (code=${error?.publicCode || error?.code || "UNKNOWN"})`);
     process.exitCode = 1;
     await pool.end();
   }

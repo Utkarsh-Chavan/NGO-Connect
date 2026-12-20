@@ -9,6 +9,7 @@ const workspaceController = require("../controllers/ngoWorkspace.controller");
 const { parseNgoVerificationUpload } = require("../middleware/ngoVerificationUpload.middleware");
 const { createNgoValidator, updateNgoValidator } = require("../validators/ngo.validator");
 const { needIdValidator, listNeedsValidator, listResponsesValidator } = require("../validators/ngoWorkspace.validator");
+const { ngoDocumentParamValidator } = require("../validators/ngoVerification.validator");
 
 const router = express.Router();
 
@@ -51,6 +52,15 @@ router.get(
   authenticate,
   authorize("NGO"),
   ngoVerificationController.getMe
+);
+
+router.get(
+  "/me/verification/documents/:documentId",
+  authenticate,
+  authorize("NGO"),
+  ngoDocumentParamValidator,
+  validateRequest,
+  ngoVerificationController.getMyDocument
 );
 
 module.exports = router;

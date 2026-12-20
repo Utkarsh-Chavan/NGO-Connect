@@ -8,6 +8,9 @@ const adminDocumentParamValidator = [
   ...adminNgoIdValidator,
   param("documentId").isUUID().withMessage("Document ID must be a valid UUID"),
 ];
+const ngoDocumentParamValidator = [
+  param("documentId").isUUID().withMessage("Document ID must be a valid UUID"),
+];
 
 const requestInformationValidator = [
   ...adminNgoIdValidator,
@@ -57,6 +60,7 @@ const adminApprovalValidator = [
 module.exports = {
   adminNgoIdValidator,
   adminDocumentParamValidator,
+  ngoDocumentParamValidator,
   requestInformationValidator,
   adminDecisionMessageValidator,
   adminApprovalValidator,

@@ -75,27 +75,35 @@ const validateVerificationFiles = (files = {}) => {
 
 const submitVerification = async (userId, files) => {
   const documents = validateVerificationFiles(files);
-  const storedDocuments = [];
+  const attemptedObjects = [];
+  let phase = "storage_upload";
   try {
     const storageProvider = privateDocumentStorage.provider();
     for (const document of documents) {
       const storageKey = `${crypto.randomUUID()}.${document.extension}`;
-      await privateDocumentStorage.put(storageKey, document.buffer);
-      storedDocuments.push({
-        ...document,
-        storageProvider,
-        storageKey,
+      attemptedObjects.push({ storageKey, storageProvider });
+      await privateDocumentStorage.put(storageKey, document.buffer, {
+        provider: storageProvider,
+        contentType: document.contentType,
       });
     }
-
+    const storedDocuments = documents.map((document, index) => ({
+      ...document,
+      storageProvider,
+      storageKey: attemptedObjects[index].storageKey,
+    }));
+    phase = "database_persist";
     return await ngoVerificationRepository.createSubmission({ userId, documents: storedDocuments });
   } catch (error) {
     const compensation = await Promise.allSettled(
-      storedDocuments.map(({ storageKey }) => privateDocumentStorage.delete(storageKey))
+      attemptedObjects.map(({ storageKey, storageProvider }) => privateDocumentStorage.delete(storageKey, storageProvider))
     );
-    if (compensation.some((result) => result.status === "rejected")) {
-      console.error("Private document compensation failed", { documentCount: storedDocuments.length });
-    }
+    console.error("Private document submission failed", {
+      operation: phase,
+      category: error?.storageCategory || (phase === "database_persist" ? "database_failure" : "storage_failure"),
+      attemptedCount: attemptedObjects.length,
+      failedCleanupCount: compensation.filter((result) => result.status === "rejected").length,
+    });
     throw error;
   }
 };
@@ -134,11 +142,20 @@ const decideVerification = async ({ ngoId, adminUserId, status, message }) => {
   return result;
 };
 
+const getDocumentForNgo = async (userId, documentId) => {
+  const document = await ngoVerificationRepository.findVerificationDocumentForUser(userId, documentId);
+  return openDocument(document);
+};
+
 const getDocumentForAdmin = async (ngoId, documentId) => {
   const document = await ngoVerificationRepository.findVerificationDocumentForNgo(ngoId, documentId);
+  return openDocument(document);
+};
+
+const openDocument = async (document) => {
   if (!document) throw createError("Verification document not found", 404);
   try {
-    const stored = await privateDocumentStorage.open(document.storage_key);
+    const stored = await privateDocumentStorage.open(document.storage_key, document.storage_provider);
     return { ...document, ...stored };
   } catch (error) {
     if (error.code === "ENOENT") throw createError("Verification document not found", 404);
@@ -153,4 +170,5 @@ module.exports = {
   getAdminVerification,
   decideVerification,
   getDocumentForAdmin,
+  getDocumentForNgo,
 };
