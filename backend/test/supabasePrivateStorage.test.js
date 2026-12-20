@@ -70,21 +70,40 @@ test("Supabase configuration rejects absent credentials, insecure URLs, and inva
   assert.equal(validateConfiguration(env).timeout, 10000);
 });
 
-test("Supabase adapter verifies private bucket size and MIME restrictions", async () => {
-  const client = { storage: {
-    async getBucket(name) {
-      assert.equal(name, env.SUPABASE_DOCUMENT_BUCKET);
-      return { data: { public: false, file_size_limit: 5242880, allowed_mime_types: ["application/pdf", "image/jpeg", "image/png"] }, error: null };
-    },
+test("Supabase adapter accepts 5 MB and 5 MiB private limits while retaining the exact MIME allowlist", async () => {
+  const bucketResponse = (overrides = {}) => ({
+    data: { public: false, file_size_limit: 5242880, allowed_mime_types: ["application/pdf", "image/jpeg", "image/png"], ...overrides },
+    error: null,
+  });
+  const clientFor = (response) => ({ storage: {
+    async getBucket(name) { assert.equal(name, env.SUPABASE_DOCUMENT_BUCKET); return response; },
     from() { throw new Error("not used"); },
-  } };
-  await createSupabasePrivateStorage({ env, client }).verifyConfiguration();
-  const publicClient = { storage: {
-    async getBucket() { return { data: { public: true, file_size_limit: 5242880, allowed_mime_types: ["application/pdf", "image/jpeg", "image/png"] }, error: null }; },
-  } };
-  await assert.rejects(createSupabasePrivateStorage({ env, client: publicClient }).verifyConfiguration(), (error) => error.publicCode === "PRIVATE_STORAGE_BUCKET_MISCONFIGURED");
+  } });
+  await createSupabasePrivateStorage({ env, client: clientFor(bucketResponse()) }).verifyConfiguration();
+  await createSupabasePrivateStorage({ env, client: clientFor(bucketResponse({ file_size_limit: 5000000 })) }).verifyConfiguration();
+
+  for (const response of [
+    bucketResponse({ public: true }),
+    bucketResponse({ file_size_limit: 5242881 }),
+    bucketResponse({ file_size_limit: 0 }),
+    bucketResponse({ allowed_mime_types: ["application/pdf", "image/jpeg"] }),
+    bucketResponse({ allowed_mime_types: ["application/pdf", "image/jpeg", "image/png", "text/plain"] }),
+  ]) {
+    await assert.rejects(createSupabasePrivateStorage({ env, client: clientFor(response) }).verifyConfiguration(), (error) => error.publicCode === "PRIVATE_STORAGE_BUCKET_MISCONFIGURED");
+  }
   const missingClient = { storage: { async getBucket() { return { data: null, error: { statusCode: 404 } }; } } };
   await assert.rejects(createSupabasePrivateStorage({ env, client: missingClient }).verifyConfiguration(), (error) => error.publicCode === "PRIVATE_STORAGE_BUCKET_MISCONFIGURED");
+});
+
+test("Supabase uploads enforce the exact 5 MiB application boundary", async () => {
+  let uploadedSize;
+  const client = { storage: { from: () => ({
+    async upload(_objectKey, body) { uploadedSize = body.length; return { data: {}, error: null }; },
+  }) } };
+  const adapter = createSupabasePrivateStorage({ env, client });
+  await adapter.put(key(), Buffer.alloc(5 * 1024 * 1024), { contentType: "application/pdf" });
+  assert.equal(uploadedSize, 5242880);
+  await assert.rejects(adapter.put(key(), Buffer.alloc(5 * 1024 * 1024 + 1), { contentType: "application/pdf" }), (error) => error.statusCode === 400);
 });
 
 test("Supabase upload errors are sanitized and bounded fetch aborts a stalled request", async () => {

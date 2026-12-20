@@ -74,8 +74,11 @@ const createSupabasePrivateStorage = ({ env = process.env, client } = {}) => {
         if (error) throw error;
         const allowed = new Set(["application/pdf", "image/jpeg", "image/png"]);
         const actual = Array.isArray(data?.allowed_mime_types) ? new Set(data.allowed_mime_types) : new Set();
+        const bucketSizeLimit = Number(data?.file_size_limit);
         if (data?.public !== false
-            || Number(data?.file_size_limit) !== 5 * 1024 * 1024
+            || !Number.isSafeInteger(bucketSizeLimit)
+            || bucketSizeLimit <= 0
+            || bucketSizeLimit > 5 * 1024 * 1024
             || actual.size !== allowed.size
             || [...allowed].some((mime) => !actual.has(mime))) {
           const error = new Error("Supabase private document bucket settings are invalid");
